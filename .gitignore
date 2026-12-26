@@ -1,0 +1,46 @@
+# Build outputs (STM32Cube / CMake / Make / GCC)
+build/
+Build/
+Debug/
+Release/
+*.o
+*.d
+*.su
+*.cyclo
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.lst
+*.s19
+
+# STM32CubeMX backups
+*.mxproject
+.mxproject
+MXTmpFiles/
+
+# VS Code & IDE local settings (keep shared tasks/launch if desired)
+.vscode/*.log
+.vscode/ipch/
+*.launch
+.metadata/
+.settings/
+
+# Flutter / Mobile app (if added under app/)
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/build/
+app/android/.gradle/
+app/android/local.properties
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Deliverables / large media (keep video backups outside git or via LFS)
+*.zip
+*.mp4
+*.mov
