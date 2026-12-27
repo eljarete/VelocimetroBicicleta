@@ -50,7 +50,8 @@
 | Componente | TFG de Referencia (ESP32) | Nuestra Placa (`B-L475E-IOT01A1`) | Ventaja / Consideración |
 |---|---|---|---|
 | **MCU** | ESP32-WROOM-32 | **STM32L475VGT6** (Cortex-M4F @ 80 MHz, 1 MB Flash, 128 KB SRAM) | Ultra bajo consumo, FPU hardware para cálculos en coma flotante, timers de 32 bits. |
-| **BLE** | Integrado en ESP32 (Arduino BLE) | **SPBTLE-RF** (BlueNRG-MS por `SPI3` + `PE6` IRQ + `PA8` RST + `PD13` CS) | Requiere stack **X-CUBE-BLE1** (BlueNRG-MS) de ST en STM32CubeMX. |
+| **BLE** | Integrado en ESP32 (Arduino BLE)
+ | **SPBTLE-RF** (BlueNRG-MS por `SPI3` + `PE6` IRQ + `PA8` RST + `PD13` CS) | Requiere stack **X-CUBE-BLE1** (BlueNRG-MS) de ST en STM32CubeMX. |
 | **Temperatura** | DS18B20 externo (1-Wire + R 4.7 kΩ) | **HTS221** integrado en placa (`I2C2`: `PB10`/`PB11`) | Cero cableado extra para temperatura (y además da humedad relativa). *Opcionalmente ampliable a DS18B20.* |
 | **Sensor de Rueda** | Hall bipolar U18 + R pull-up 10 kΩ (GPIO 32) | **Módulo KY-003** (Hall digital unipolar A3144/44E) en `D2` (`PD14`, `EXTI`, flanco de bajada) | Salida digital limpia con 1 solo imán y pull-up integrado; `PD14` es 5V-tolerant (`FT`), apto para alimentar KY-003 a 3.3 V o 5 V. *KY-035 (analógico) queda como repuesto.* |
 | **Simulador / Respaldo** | — | Botón `USER` (`PC13`, `EXTI13`) y/o magnetómetro `LIS3MDL` (`I2C2`) | Permite depurar y hacer demo en vivo incluso sin bicicleta física. |
