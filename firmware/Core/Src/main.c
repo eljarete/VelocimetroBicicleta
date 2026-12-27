@@ -1,4 +1,6 @@
 #include "main.h"
+#include "env_sensor.h"
+#include "wheel_sensor.h"
 #include <stdio.h>
 
 UART_HandleTypeDef huart1;
@@ -6,6 +8,7 @@ UART_HandleTypeDef huart1;
 static void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART1_UART_Init(void);
+static const char *pulse_source_name(wheel_pulse_source_t src);
 
 /* Redirección de printf() al Virtual COM Port del ST-LINK (USART1) */
 int __io_putchar(int ch)
@@ -13,6 +16,12 @@ int __io_putchar(int ch)
     uint8_t byte = (uint8_t)ch;
     HAL_UART_Transmit(&huart1, &byte, 1U, HAL_MAX_DELAY);
     return ch;
+}
+
+/* Callback HAL invocado desde EXTI15_10_IRQHandler */
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+    wheel_sensor_on_exti(GPIO_Pin);
 }
 
 int main(void)
@@ -23,27 +32,85 @@ int main(void)
     MX_GPIO_Init();
     MX_USART1_UART_Init();
 
+    bool env_ok = env_sensor_init();
+    wheel_sensor_init();
+
     printf("\r\n==============================================\r\n");
     printf("  Velocimetro Bicicleta — STM32 B-L475E-IOT01A1\r\n");
-    printf("  Fase 0: Bring-up OK | SYSCLK = %lu MHz\r\n", HAL_RCC_GetSysClockFreq() / 1000000UL);
+    printf("  Fase 1: Sensores locales | SYSCLK = %lu MHz\r\n", HAL_RCC_GetSysClockFreq() / 1000000UL);
+    if (env_ok)
+    {
+        printf("  HTS221 (I2C2): OK | WHO_AM_I=0x%02X\r\n", env_sensor_get_id());
+    }
+    else
+    {
+        printf("  HTS221 (I2C2): ERROR\r\n");
+    }
+    printf("  KY-003 (Hall) -> D2 (PD14, EXTI14)\r\n");
+    printf("  Simulador     -> Boton USER (PC13, EXTI13)\r\n");
     printf("==============================================\r\n");
 
-    uint32_t last_hb = HAL_GetTick();
+    uint32_t last_report = HAL_GetTick();
+    uint32_t led1_off_tick = 0U;
+    bool led1_active = false;
 
     while (1)
     {
         uint32_t now = HAL_GetTick();
+        wheel_pulse_event_t evt;
 
-        if ((now - last_hb) >= 500U)
+        if (wheel_sensor_take_event(&evt))
         {
-            last_hb = now;
+            HAL_GPIO_WritePin(LED1_GPIO_PORT, LED1_PIN, GPIO_PIN_SET);
+            led1_off_tick = now + PULSE_LED_DURATION_MS;
+            led1_active = true;
+
+            printf("[PULSE] src=%s | count=%lu | dt=%lu ms\r\n",
+                   pulse_source_name(evt.source), evt.count, evt.period_ms);
+        }
+
+        if (led1_active && ((int32_t)(now - led1_off_tick) >= 0))
+        {
+            HAL_GPIO_WritePin(LED1_GPIO_PORT, LED1_PIN, GPIO_PIN_RESET);
+            led1_active = false;
+        }
+
+        if ((now - last_report) >= TELEMETRY_PERIOD_MS)
+        {
+            last_report = now;
             HAL_GPIO_TogglePin(LED2_GPIO_PORT, LED2_PIN);
 
-            GPIO_PinState btn_state = HAL_GPIO_ReadPin(USER_BTN_GPIO_PORT, USER_BTN_PIN);
-            int btn_pressed = (btn_state == GPIO_PIN_RESET) ? 1 : 0;
-
-            printf("[HB] t=%lu ms | LED2 toggle | USER_BTN=%d\r\n", now, btn_pressed);
+            env_reading_t env;
+            if (env_ok && env_sensor_read(&env))
+            {
+                printf("[SENS] t=%lu ms | T=%.2f C | RH=%.1f %% | pulses=%lu | last_dt=%lu ms\r\n",
+                       now,
+                       env.temperature_c,
+                       env.humidity_pct,
+                       wheel_sensor_get_count(),
+                       wheel_sensor_get_last_period_ms());
+            }
+            else
+            {
+                printf("[SENS] t=%lu ms | T=ERR | RH=ERR | pulses=%lu | last_dt=%lu ms\r\n",
+                       now,
+                       wheel_sensor_get_count(),
+                       wheel_sensor_get_last_period_ms());
+            }
         }
+    }
+}
+
+static const char *pulse_source_name(wheel_pulse_source_t src)
+{
+    switch (src)
+    {
+        case WHEEL_SRC_HALL:
+            return "HALL";
+        case WHEEL_SRC_BUTTON:
+            return "USER_BTN";
+        default:
+            return "NONE";
     }
 }
 
@@ -92,7 +159,6 @@ static void MX_GPIO_Init(void)
 
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
-    __HAL_RCC_GPIOC_CLK_ENABLE();
 
     /* Estado inicial apagado para LED1 y LED2 */
     HAL_GPIO_WritePin(LED1_GPIO_PORT, LED1_PIN, GPIO_PIN_RESET);
@@ -106,12 +172,6 @@ static void MX_GPIO_Init(void)
 
     gpio.Pin   = LED2_PIN;
     HAL_GPIO_Init(LED2_GPIO_PORT, &gpio);
-
-    /* Botón azul USER (PC13) */
-    gpio.Pin  = USER_BTN_PIN;
-    gpio.Mode = GPIO_MODE_INPUT;
-    gpio.Pull = GPIO_NOPULL;
-    HAL_GPIO_Init(USER_BTN_GPIO_PORT, &gpio);
 }
 
 static void MX_USART1_UART_Init(void)

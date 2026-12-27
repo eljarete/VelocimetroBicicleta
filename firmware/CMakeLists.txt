@@ -43,10 +43,22 @@ set(MCU_FLAGS
 
 set(HAL_DIR   "${STM32CUBE_L4_DIR}/Drivers/STM32L4xx_HAL_Driver")
 set(CMSIS_DIR "${STM32CUBE_L4_DIR}/Drivers/CMSIS")
+set(BSP_DIR   "${STM32CUBE_L4_DIR}/Drivers/BSP")
 
 # ============================================================================
 # Fuentes del proyecto
 # ============================================================================
+set(BSP_SOURCES
+    ${BSP_DIR}/B-L475E-IOT01/stm32l475e_iot01.c
+    ${BSP_DIR}/B-L475E-IOT01/stm32l475e_iot01_tsensor.c
+    ${BSP_DIR}/B-L475E-IOT01/stm32l475e_iot01_hsensor.c
+    ${BSP_DIR}/Components/hts221/hts221.c
+)
+
+set_source_files_properties(${BSP_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "-Wno-unused-parameter"
+)
+
 set(PROJECT_SOURCES
     Core/Startup/startup_stm32l475vgtx.s
     Core/Src/main.c
@@ -56,7 +68,11 @@ set(PROJECT_SOURCES
     Core/Src/syscalls.c
     Core/Src/sysmem.c
 
-    # HAL mínimo para Fase 0 (se ampliará con I2C, TIM, SPI, EXTI en fases siguientes)
+    # Módulos propios de la aplicación (Fase 1)
+    App/env_sensor.c
+    App/wheel_sensor.c
+
+    # HAL mínimo para Fase 1 (GPIO, UART, I2C2, EXTI)
     ${HAL_DIR}/Src/stm32l4xx_hal.c
     ${HAL_DIR}/Src/stm32l4xx_hal_cortex.c
     ${HAL_DIR}/Src/stm32l4xx_hal_rcc.c
@@ -71,7 +87,12 @@ set(PROJECT_SOURCES
     ${HAL_DIR}/Src/stm32l4xx_hal_pwr_ex.c
     ${HAL_DIR}/Src/stm32l4xx_hal_uart.c
     ${HAL_DIR}/Src/stm32l4xx_hal_uart_ex.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_i2c.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_i2c_ex.c
     ${HAL_DIR}/Src/stm32l4xx_hal_exti.c
+
+    # BSP oficial B-L475E-IOT01A y driver HTS221
+    ${BSP_SOURCES}
 )
 
 add_executable(${PROJECT_NAME} ${PROJECT_SOURCES})
@@ -85,6 +106,9 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${HAL_DIR}/Inc/Legacy
     ${CMSIS_DIR}/Device/ST/STM32L4xx/Include
     ${CMSIS_DIR}/Include
+    ${BSP_DIR}/B-L475E-IOT01
+    ${BSP_DIR}/Components/Common
+    ${BSP_DIR}/Components/hts221
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
