@@ -1,0 +1,36 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "STM32: Debug (ST-LINK GDB Server)",
+      "type": "stlinkgdbtarget",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "STM32: Build (Debug)",
+      "preBuild": "",
+      "deviceName": "STM32L475VGTx",
+      "deviceCore": "Cortex-M4",
+      "program": "${workspaceFolder}/firmware/build/Debug/VelocimetroBicicleta.elf",
+      "runEntry": "main",
+      "imagesAndSymbols": [
+        {
+          "imageFileName": "${workspaceFolder}/firmware/build/Debug/VelocimetroBicicleta.elf",
+          "symbolFileName": "${workspaceFolder}/firmware/build/Debug/VelocimetroBicicleta.elf"
+        }
+      ],
+      "serverInterface": "SWD",
+      "serverVerify": true,
+      "serverPort": "61234",
+      "liveWatch": {
+        "enabled": true,
+        "samplesPerSecond": 4
+      },
+      "serverRtos": {
+        "enabled": false
+      },
+      "serverSemihosting": {
+        "enabled": false
+      }
+    }
+  ]
+}

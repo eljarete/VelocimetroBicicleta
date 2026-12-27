@@ -26,6 +26,8 @@ MXTmpFiles/
 *.launch
 .metadata/
 .settings/
+gdbClient_log.txt
+stlinkgdbserver_log.txt
 
 # Flutter / Mobile app (if added under app/)
 app/.dart_tool/
