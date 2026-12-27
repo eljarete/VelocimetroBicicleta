@@ -1,0 +1,48 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "STM32: Configure (Debug)",
+      "type": "shell",
+      "command": "${env:LOCALAPPDATA}\\stm32cube\\bundles\\cmake\\4.4.3+st.1\\bin\\cmake.exe",
+      "args": ["--preset", "Debug"],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware",
+        "env": {
+          "PATH": "${env:LOCALAPPDATA}\\stm32cube\\bundles\\ninja\\1.13.2+st.1\\bin;${env:PATH}"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "STM32: Build (Debug)",
+      "type": "shell",
+      "command": "${env:LOCALAPPDATA}\\stm32cube\\bundles\\cmake\\4.4.3+st.1\\bin\\cmake.exe",
+      "args": ["--build", "--preset", "Debug"],
+      "options": {
+        "cwd": "${workspaceFolder}/firmware",
+        "env": {
+          "PATH": "${env:LOCALAPPDATA}\\stm32cube\\bundles\\ninja\\1.13.2+st.1\\bin;${env:PATH}"
+        }
+      },
+      "dependsOn": ["STM32: Configure (Debug)"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "STM32: Flash (ST-LINK)",
+      "type": "shell",
+      "command": "${env:LOCALAPPDATA}\\stm32cube\\bundles\\programmer\\2.24.0+st.1\\bin\\STM32_Programmer_CLI.exe",
+      "args": [
+        "-c", "port=SWD", "mode=UR",
+        "-w", "${workspaceFolder}/firmware/build/Debug/VelocimetroBicicleta.elf",
+        "-v", "-rst"
+      ],
+      "dependsOn": ["STM32: Build (Debug)"],
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(VelocimetroBicicleta LANGUAGES C ASM)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# ============================================================================
+# Localización del paquete STM32Cube_FW_L4 (HAL + CMSIS + BSP)
+# ============================================================================
+if(NOT DEFINED STM32CUBE_L4_DIR)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/STM32L4xx_HAL_Driver")
+        set(STM32CUBE_L4_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    else()
+        file(TO_CMAKE_PATH "$ENV{USERPROFILE}/STM32Cube/Repository/STM32Cube_FW_L4_V1.18.2" _default_l4)
+        if(EXISTS "${_default_l4}")
+            set(STM32CUBE_L4_DIR "${_default_l4}")
+        else()
+            file(GLOB _l4_candidates "$ENV{USERPROFILE}/STM32Cube/Repository/STM32Cube_FW_L4_*")
+            list(SORT _l4_candidates ORDER DESCENDING)
+            list(GET _l4_candidates 0 STM32CUBE_L4_DIR)
+        endif()
+    endif()
+endif()
+
+if(NOT EXISTS "${STM32CUBE_L4_DIR}/Drivers/STM32L4xx_HAL_Driver")
+    message(FATAL_ERROR "No se encontró STM32Cube_FW_L4 en '${STM32CUBE_L4_DIR}'. Pasa -DSTM32CUBE_L4_DIR=<ruta>.")
+endif()
+
+message(STATUS "Usando STM32Cube_FW_L4 en: ${STM32CUBE_L4_DIR}")
+
+# ============================================================================
+# Flags del MCU: STM32L475VGT6 (Cortex-M4F con FPU hardware)
+# ============================================================================
+set(MCU_FLAGS
+    -mcpu=cortex-m4
+    -mthumb
+    -mfpu=fpv4-sp-d16
+    -mfloat-abi=hard
+)
+
+set(HAL_DIR   "${STM32CUBE_L4_DIR}/Drivers/STM32L4xx_HAL_Driver")
+set(CMSIS_DIR "${STM32CUBE_L4_DIR}/Drivers/CMSIS")
+
+# ============================================================================
+# Fuentes del proyecto
+# ============================================================================
+set(PROJECT_SOURCES
+    Core/Startup/startup_stm32l475vgtx.s
+    Core/Src/main.c
+    Core/Src/stm32l4xx_it.c
+    Core/Src/stm32l4xx_hal_msp.c
+    Core/Src/system_stm32l4xx.c
+    Core/Src/syscalls.c
+    Core/Src/sysmem.c
+
+    # HAL mínimo para Fase 0 (se ampliará con I2C, TIM, SPI, EXTI en fases siguientes)
+    ${HAL_DIR}/Src/stm32l4xx_hal.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_cortex.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_rcc.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_rcc_ex.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_flash.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_flash_ex.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_flash_ramfunc.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_gpio.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_dma.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_dma_ex.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_pwr.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_pwr_ex.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_uart.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_uart_ex.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_exti.c
+)
+
+add_executable(${PROJECT_NAME} ${PROJECT_SOURCES})
+
+set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".elf")
+
+target_include_directories(${PROJECT_NAME} PRIVATE
+    Core/Inc
+    App
+    ${HAL_DIR}/Inc
+    ${HAL_DIR}/Inc/Legacy
+    ${CMSIS_DIR}/Device/ST/STM32L4xx/Include
+    ${CMSIS_DIR}/Include
+)
+
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    USE_HAL_DRIVER
+    STM32L475xx
+)
+
+target_compile_options(${PROJECT_NAME} PRIVATE
+    ${MCU_FLAGS}
+    -Wall
+    -Wextra
+    -fdata-sections
+    -ffunction-sections
+    $<$<CONFIG:Debug>:-O0 -g3>
+    $<$<CONFIG:Release>:-O2 -g0>
+)
+
+target_link_options(${PROJECT_NAME} PRIVATE
+    ${MCU_FLAGS}
+    -T${CMAKE_CURRENT_SOURCE_DIR}/STM32L475VGTX_FLASH.ld
+    -specs=nano.specs
+    -u _printf_float
+    -Wl,--gc-sections
+    -Wl,-Map=${PROJECT_NAME}.map
+    -Wl,--print-memory-usage
+)
+
+target_link_libraries(${PROJECT_NAME} PRIVATE c m nosys)
+
+# Generar .bin, .hex y resumen de tamaño tras compilar
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${PROJECT_NAME}> ${PROJECT_NAME}.bin
+    COMMAND ${CMAKE_OBJCOPY} -O ihex   $<TARGET_FILE:${PROJECT_NAME}> ${PROJECT_NAME}.hex
+    COMMAND ${CMAKE_SIZE} $<TARGET_FILE:${PROJECT_NAME}>
+    COMMENT "Generando binarios (.bin, .hex) y calculando tamaño en Flash/RAM"
+)

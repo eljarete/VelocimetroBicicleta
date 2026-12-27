@@ -52,7 +52,7 @@
 | **MCU** | ESP32-WROOM-32 | **STM32L475VGT6** (Cortex-M4F @ 80 MHz, 1 MB Flash, 128 KB SRAM) | Ultra bajo consumo, FPU hardware para cálculos en coma flotante, timers de 32 bits. |
 | **BLE** | Integrado en ESP32 (Arduino BLE) | **SPBTLE-RF** (BlueNRG-MS por `SPI3` + `PE6` IRQ + `PA8` RST + `PD13` CS) | Requiere stack **X-CUBE-BLE1** (BlueNRG-MS) de ST en STM32CubeMX. |
 | **Temperatura** | DS18B20 externo (1-Wire + R 4.7 kΩ) | **HTS221** integrado en placa (`I2C2`: `PB10`/`PB11`) | Cero cableado extra para temperatura (y además da humedad relativa). *Opcionalmente ampliable a DS18B20.* |
-| **Sensor de Rueda** | Hall bipolar U18 + R pull-up 10 kΩ (GPIO 32) | **Hall externo** en header Arduino V3 (p.ej. `D2` = `PD14` o `D3` = `PB0`, `EXTI`, **3.3 V**!) | **Importante**: los pines de STM32L4 funcionan a 3.3 V; alimentar el Hall a 3.3 V (el U18 soporta 2.5–20 V) o verificar tolerancia 5V (`FT`). |
+| **Sensor de Rueda** | Hall bipolar U18 + R pull-up 10 kΩ (GPIO 32) | **Módulo KY-003** (Hall digital unipolar A3144/44E) en `D2` (`PD14`, `EXTI`, flanco de bajada) | Salida digital limpia con 1 solo imán y pull-up integrado; `PD14` es 5V-tolerant (`FT`), apto para alimentar KY-003 a 3.3 V o 5 V. *KY-035 (analógico) queda como repuesto.* |
 | **Simulador / Respaldo** | — | Botón `USER` (`PC13`, `EXTI13`) y/o magnetómetro `LIS3MDL` (`I2C2`) | Permite depurar y hacer demo en vivo incluso sin bicicleta física. |
 | **Depuración** | UART USB CP2102 | **ST-LINK/V2-1** integrado + Virtual COM Port (`USART1`: `PB6`/`PB7`) | Depuración paso a paso por SWD + trazas por consola serie sin hardware adicional. |
 
@@ -93,24 +93,26 @@ firmware/
     └── debug_uart.c / .h           # Logs estructurados por USART1 (ST-LINK VCP)
 ```
 
-### 4.2 Perfil BLE GATT (Compatible con el TFG)
+### 4.2 Perfil BLE GATT — Nordic UART Service (NUS)
+Para lograr compatibilidad inmediata con **Serial Bluetooth Terminal** (Android), **nRF Connect / ST BLE Toolbox** y una interfaz web ligera por **Web Bluetooth**, se utiliza el servicio estándar de facto **Nordic UART Service (NUS)**:
+
 - **Nombre anunciado**: `STM32-Velocimetro`
-- **Service UUID**: `dc9a0000-bebf-4d11-8235-01878bbec7fe`
+- **Service UUID**: `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`
 - **Características**:
-  1. `WRITE` (`dc9a0100-...`): Recibe comandos ASCII del cliente:
-     - `"<diametro_cm>"` (ej. `"70.0"`): fija diámetro y activa `EN_ENTRENAMIENTO`.
-     - `"STOP"`: detiene entrenamiento y pasa a `CONECTADO`.
-  2. `SPEED` (`dc9a0200-...`, `NOTIFY`): Velocidad actual en `km/h` (ej. `"18.4"`).
-  3. `AVG_SPEED` (`dc9a0201-...`, `NOTIFY`): Velocidad media en `km/h` (ej. `"15.2"`).
-  4. `TOTAL_DISTANCE` (`dc9a0202-...`, `NOTIFY`): Distancia total en `km` (ej. `"3.45"`).
-  5. `TEMPERATURE` (`dc9a0203-...`, `NOTIFY`): Temperatura ambiente en `°C` (ej. `"23.5"`).
+  1. `RX` (`6E400002-B5A3-F393-E0A9-E50E24DCCA9E`, `WRITE` / `WRITE_NO_RESP`): Recibe comandos ASCII terminados en `\n` desde el móvil/PC:
+     - `START <diametro_cm>` (ej. `START 70.0` o simplemente `START` usando el último diámetro): fija el diámetro, reinicia contadores y pasa a `EN_ENTRENAMIENTO`.
+     - `STOP`: detiene el entrenamiento y pasa a `CONECTADO`.
+     - `DIAM <diametro_cm>`: actualiza el diámetro de rueda sin reiniciar.
+     - `STATUS`: solicita un resumen inmediato del estado actual.
+  2. `TX` (`6E400003-B5A3-F393-E0A9-E50E24DCCA9E`, `NOTIFY`): Envía cada 1 s una trama ASCII compacta y legible:
+     - En `CONECTADO (Idle)`: `STATE=IDLE;TEMP=24.1\r\n`
+     - En `EN_ENTRENAMIENTO`: `STATE=RUN;V=18.4;AVG=15.2;DIST=1.25;TEMP=24.1\r\n`
 
-> **Nota sobre formato**: Mantener cadenas ASCII (como en el TFG) facilita la depuración directa con **nRF Connect** o **ST BLE Toolbox** y permite reutilizar/adaptar la app cliente sin problemas de endianness.
+> **Ventaja**: Las tramas son directamente legibles en *Serial Bluetooth Terminal* y triviales de parsear en la interfaz gráfica Web Bluetooth.
 
-### 4.3 Aplicación Cliente (`client/`)
-Se proponen dos alternativas a decidir por el equipo:
-- **Opción 1 (Recomendada por agilidad y demo en vivo)**: **Web App PWA con Web Bluetooth API** (HTML/CSS/JS puro). Funciona directamente en Google Chrome tanto en móvil Android como en portátil, sin compilar APKs ni depender de Android Studio.
-- **Opción 2 (Fiel al TFG)**: **App Android en Flutter** (adaptando los UUIDs y la interfaz del TFG).
+### 4.3 Aplicación Cliente (`client/`) — Estrategia Híbrida
+- **Nivel 1 (Garantizado / Plan B en examen)**: **Serial Bluetooth Terminal** (Android, modo BLE NUS) con botones macro (`START 70.0`, `STOP`, `STATUS`). Cero tiempo de desarrollo y máxima fiabilidad.
+- **Nivel 2 (Interfaz gráfica para la demo en vivo)**: **Web App ligera (`client/index.html`) con Web Bluetooth API** (HTML/CSS/JS puro, sin Android Studio ni APK). Se abre en Chrome en Android o portátil, se conecta al servicio NUS del STM32 y muestra el velocímetro visual (velocidad, media, distancia, temperatura, cronómetro, diámetro y botón Start/Stop).
 
 ---
 
