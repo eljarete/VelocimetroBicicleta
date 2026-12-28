@@ -19,9 +19,13 @@ Diseño e implementación de un velocímetro inteligente para bicicleta basado e
 ## Estructura del Repositorio
 ```text
 VelocimetroBicicleta/
-├── docs/                           # Análisis de requisitos, arquitectura, pruebas y presentación
+├── docs/                           # Análisis de requisitos, arquitectura, pruebas, memoria y presentación
 │   ├── ESTRATEGIA_Y_REQUERIMIENTOS.md
-│   └── PRUEBAS_Y_VALIDACION.md
+│   ├── PRUEBAS_Y_VALIDACION.md
+│   ├── MEMORIA_ENTREGA.md
+│   └── PRESENTACION_5MIN.md
+├── scripts/
+│   └── empaquetar_entrega.ps1      # Generador del fichero ZIP final para Aula Global
 ├── firmware/                       # Proyecto STM32Cube (CMake + VS Code) para B-L475E-IOT01A1
 │   ├── App/                        # Módulos propios: env_sensor, wheel_sensor, speedometer, cmd_parser, ble_*
 │   └── Core/                       # Arranque, interrupciones, MSP y main.c
@@ -46,6 +50,9 @@ VelocimetroBicicleta/
 - **Toolchain**: CMake + Ninja + ARM GCC (`14.3.1`) + STM32CubeProgrammer (`STM32Cube_FW_L4_V1.18.2`)
 
 ## Documentación
+- [docs/MEMORIA_ENTREGA.md](docs/MEMORIA_ENTREGA.md) — **memoria técnica de entrega**, versiones exactas y guía de instalación reproducible para el profesor.
+- [docs/PRESENTACION_5MIN.md](docs/PRESENTACION_5MIN.md) — guion de la **defensa oral de 5 minutos**, vídeo de backup (< 1 min) y banco de 12 preguntas del tribunal.
 - [docs/ESTRATEGIA_Y_REQUERIMIENTOS.md](docs/ESTRATEGIA_Y_REQUERIMIENTOS.md) — análisis de requisitos, mapeo de hardware, arquitectura software y perfil BLE GATT (NUS).
 - [docs/PRUEBAS_Y_VALIDACION.md](docs/PRUEBAS_Y_VALIDACION.md) — montaje físico del KY-003, tablas de calibración (`SIM <rps>`), validación de temperatura y matriz de robustez.
 - [client/README.md](client/README.md) — instrucciones de despliegue y uso de la Web App PWA.
+- [scripts/empaquetar_entrega.ps1](scripts/empaquetar_entrega.ps1) — genera `Entrega_GrupoB_VelocimetroBicicleta.zip` para Aula Global.
