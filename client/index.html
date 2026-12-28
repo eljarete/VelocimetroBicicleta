@@ -533,6 +533,29 @@
       gap: 8px;
     }
 
+    .quick-cmds {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .quick-cmd-btn {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .quick-cmd-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
     .console-input {
       flex: 1;
       height: 36px;
@@ -804,6 +827,13 @@
       <summary>Consola BLE NUS (tramas y comandos)</summary>
       <div class="console-body">
         <div id="consoleLog" class="console-log"></div>
+        <div class="quick-cmds" aria-label="Comandos rápidos de prueba">
+          <button class="quick-cmd-btn" type="button" data-cmd="HELP">HELP</button>
+          <button class="quick-cmd-btn" type="button" data-cmd="STATUS">STATUS</button>
+          <button class="quick-cmd-btn" type="button" data-cmd="SIM 1.0">SIM 1.0</button>
+          <button class="quick-cmd-btn" type="button" data-cmd="SIM 2.5">SIM 2.5</button>
+          <button class="quick-cmd-btn" type="button" data-cmd="SIM 0">SIM 0</button>
+        </div>
         <form id="consoleForm" class="console-input-row">
           <input id="consoleInput" class="console-input" type="text" placeholder="Ej: HELP, STATUS, DIAM 65.0" autocomplete="off">
           <button class="btn-small" type="submit">Enviar</button>
@@ -1322,6 +1352,12 @@
         if (state.connected) {
           sendCommand(`DIAM ${val.toFixed(1)}`);
         }
+      });
+
+      document.querySelectorAll(".quick-cmd-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sendCommand(btn.dataset.cmd);
+        });
       });
 
       el.consoleForm.addEventListener("submit", (e) => {

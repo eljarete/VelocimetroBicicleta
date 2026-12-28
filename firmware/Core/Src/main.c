@@ -23,7 +23,9 @@ static void handle_command(const char *cmd_line,
                            bool from_ble,
                            uint32_t now,
                            float temp_c,
-                           bool temp_valid);
+                           bool temp_valid,
+                           uint32_t *sim_period_ms,
+                           uint32_t *sim_last_tick);
 
 /* Redirección de printf() al Virtual COM Port del ST-LINK (USART1) */
 int __io_putchar(int ch)
@@ -109,7 +111,9 @@ static void handle_command(const char *cmd_line,
                            bool from_ble,
                            uint32_t now,
                            float temp_c,
-                           bool temp_valid)
+                           bool temp_valid,
+                           uint32_t *sim_period_ms,
+                           uint32_t *sim_last_tick)
 {
     char reply[128];
     cmd_action_t action;
@@ -124,6 +128,19 @@ static void handle_command(const char *cmd_line,
     if (action.reset_wheel_sensor)
     {
         wheel_sensor_reset();
+    }
+
+    if (action.set_sim_rps && (sim_period_ms != NULL) && (sim_last_tick != NULL))
+    {
+        if (action.sim_rps > 0.0f)
+        {
+            *sim_period_ms = (uint32_t)((1000.0f / action.sim_rps) + 0.5f);
+            *sim_last_tick = now;
+        }
+        else
+        {
+            *sim_period_ms = 0U;
+        }
     }
 
     if (reply[0] != '\0')
@@ -163,7 +180,7 @@ int main(void)
 
     printf("\r\n==============================================\r\n");
     printf("  Velocimetro Bicicleta — STM32 B-L475E-IOT01A1\r\n");
-    printf("  Fase 3: BLE NUS (SPBTLE-RF) | SYSCLK = %lu MHz\r\n",
+    printf("  Fase 5: Velocimetro BLE NUS + Calibracion | SYSCLK = %lu MHz\r\n",
            HAL_RCC_GetSysClockFreq() / 1000000UL);
     if (env_ok)
     {
@@ -186,13 +203,15 @@ int main(void)
         printf("  SPBTLE-RF: ERROR (verifica SPI3/PA8/PD13/PE6)\r\n");
     }
     printf("  KY-003 (Hall) -> D2 (PD14, EXTI14)\r\n");
-    printf("  Simulador     -> Boton USER (PC13, EXTI13)\r\n");
-    printf("  Comandos      -> START [cm] | STOP | DIAM <cm> | STATUS | HELP\r\n");
+    printf("  Simulador     -> Boton USER (PC13, EXTI13) | SIM <rps>\r\n");
+    printf("  Comandos      -> START [cm] | STOP | DIAM <cm> | SIM <rps> | STATUS | HELP\r\n");
     printf("==============================================\r\n");
 
     uint32_t last_report = HAL_GetTick();
     uint32_t led1_off_tick = 0U;
     bool led1_active = false;
+    uint32_t sim_period_ms = 0U;
+    uint32_t sim_last_tick = 0U;
 
     while (1)
     {
@@ -212,6 +231,7 @@ int main(void)
             else
             {
                 printf("[BLE] Cliente desconectado -> deteniendo entrenamiento y reanudando advertising\r\n");
+                sim_period_ms = 0U;
                 speedometer_stop();
             }
         }
@@ -219,12 +239,37 @@ int main(void)
         char cmd_line[CMD_LINE_MAX_LEN];
         if (take_uart_cmd_line(cmd_line, sizeof(cmd_line)))
         {
-            handle_command(cmd_line, false, now, last_env.temperature_c, last_temp_valid);
+            handle_command(cmd_line, false, now, last_env.temperature_c, last_temp_valid,
+                           &sim_period_ms, &sim_last_tick);
         }
 
         if (ble_service_take_rx_cmd(cmd_line, sizeof(cmd_line)))
         {
-            handle_command(cmd_line, true, now, last_env.temperature_c, last_temp_valid);
+            handle_command(cmd_line, true, now, last_env.temperature_c, last_temp_valid,
+                           &sim_period_ms, &sim_last_tick);
+        }
+
+        /* Generador de pulsos de calibración (SIM <rps>) */
+        if ((sim_period_ms > 0U) && ((now - sim_last_tick) >= sim_period_ms))
+        {
+            if ((now - sim_last_tick) >= (sim_period_ms * 2U))
+            {
+                sim_last_tick = now;
+            }
+            else
+            {
+                sim_last_tick += sim_period_ms;
+            }
+
+            speedo_metrics_t m_sim;
+            speedometer_get_metrics(&m_sim);
+            if (m_sim.state == SPEEDO_STATE_RUNNING)
+            {
+                HAL_GPIO_WritePin(LED1_GPIO_PORT, LED1_PIN, GPIO_PIN_SET);
+                led1_off_tick = now + PULSE_LED_DURATION_MS;
+                led1_active = true;
+                speedometer_on_pulse(sim_period_ms, now);
+            }
         }
 
         wheel_pulse_event_t evt;
