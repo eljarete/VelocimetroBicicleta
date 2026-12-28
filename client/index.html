@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Interfaz Web Bluetooth para el velocímetro de bicicleta STM32 B-L475E-IOT01A1 (Nordic UART Service).">
+  <title>STM32 Velocímetro</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-elev: #1e293b;
+      --bg-elev-2: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #0ea5e9;
+      --accent-soft: rgba(14, 165, 233, 0.16);
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --green: #22c55e;
+      --green-dark: #16a34a;
+      --red: #ef4444;
+      --red-dark: #dc2626;
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --inactive-bg: #1a2334;
+      --inactive-text: #64748b;
+      --radius: 18px;
+      --radius-sm: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 14px 28px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Cabecera */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-elev-2);
+      border-color: #475569;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn-connect {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 11px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: #e0f2fe;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    .btn-connect:hover {
+      background: rgba(14, 165, 233, 0.28);
+    }
+
+    .btn-connect:active {
+      transform: scale(0.96);
+    }
+
+    .btn-connect.connected {
+      border-color: #475569;
+      background: var(--bg-elev);
+      color: var(--text-muted);
+    }
+
+    /* Banner compatibilidad */
+    .compat-banner {
+      display: none;
+      background: var(--amber-soft);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fef3c7;
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .compat-banner.visible {
+      display: block;
+    }
+
+    /* Barra de estado */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 13px;
+      font-size: 0.82rem;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--inactive-text);
+      flex-shrink: 0;
+    }
+
+    .status-chip.idle .status-dot {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .status-chip.run .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: pulse 1.3s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.85); }
+    }
+
+    .wheel-badge {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .wheel-badge strong {
+      color: var(--text);
+    }
+
+    /* Tarjeta principal Velocidad + Gauge SVG */
+    .speed-card {
+      background: var(--inactive-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .speed-card.active {
+      background: linear-gradient(160deg, #0284c7 0%, #0369a1 55%, #075985 100%);
+      border-color: #38bdf8;
+      box-shadow: 0 10px 28px var(--accent-glow);
+    }
+
+    .gauge-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 280px;
+      aspect-ratio: 280 / 165;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .gauge-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .gauge-track {
+      fill: none;
+      stroke: rgba(148, 163, 184, 0.2);
+      stroke-width: 16;
+      stroke-linecap: round;
+    }
+
+    .speed-card.active .gauge-track {
+      stroke: rgba(255, 255, 255, 0.22);
+    }
+
+    .gauge-arc {
+      fill: none;
+      stroke: var(--inactive-text);
+      stroke-width: 16;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.35s ease, stroke 0.25s;
+    }
+
+    .speed-card.active .gauge-arc {
+      stroke: #f8fafc;
+    }
+
+    .speed-readout {
+      position: relative;
+      text-align: center;
+      padding-bottom: 6px;
+    }
+
+    .speed-value {
+      font-size: 4rem;
+      font-weight: 800;
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--inactive-text);
+      transition: color 0.25s;
+    }
+
+    .speed-card.active .speed-value {
+      color: #ffffff;
+    }
+
+    .speed-unit {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--inactive-text);
+      margin-top: 2px;
+      transition: color 0.25s;
+    }
+
+    .speed-card.active .speed-unit {
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .speed-label {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--inactive-text);
+    }
+
+    .speed-card.active .speed-label {
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    /* Cuadrícula 2x2 de métricas */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .metric-card {
+      background: var(--inactive-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 12px;
+      text-align: center;
+      transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .metric-card.active {
+      background: linear-gradient(155deg, #0284c7 0%, #0369a1 100%);
+      border-color: #38bdf8;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.22);
+    }
+
+    .metric-value-row {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .metric-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--inactive-text);
+      transition: color 0.25s;
+    }
+
+    .metric-card.active .metric-value {
+      color: #ffffff;
+    }
+
+    .metric-unit {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--inactive-text);
+    }
+
+    .metric-card.active .metric-unit {
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    .metric-name {
+      margin-top: 4px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--inactive-text);
+    }
+
+    .metric-card.active .metric-name {
+      color: rgba(255, 255, 255, 0.86);
+    }
+
+    /* Gráfica en vivo */
+    .chart-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px 10px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .chart-header strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    #speedChart {
+      width: 100%;
+      height: 78px;
+      display: block;
+    }
+
+    /* Botón Start / Stop */
+    .btn-training {
+      width: 100%;
+      height: 54px;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      cursor: pointer;
+      color: #ffffff;
+      background: #334155;
+      transition: background 0.2s, transform 0.08s, box-shadow 0.2s;
+    }
+
+    .btn-training:disabled {
+      cursor: not-allowed;
+      color: var(--inactive-text);
+      background: #1e293b;
+      border: 1px solid var(--border);
+      box-shadow: none;
+    }
+
+    .btn-training.start {
+      background: linear-gradient(135deg, var(--green), var(--green-dark));
+      box-shadow: 0 8px 22px rgba(34, 197, 94, 0.3);
+    }
+
+    .btn-training.stop {
+      background: linear-gradient(135deg, var(--red), var(--red-dark));
+      box-shadow: 0 8px 22px rgba(239, 68, 68, 0.3);
+    }
+
+    .btn-training:not(:disabled):active {
+      transform: scale(0.98);
+    }
+
+    /* Consola BLE plegable */
+    details.console-panel {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    details.console-panel summary {
+      padding: 10px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    details.console-panel summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.console-panel summary::after {
+      content: "▾";
+      transition: transform 0.18s;
+    }
+
+    details.console-panel[open] summary::after {
+      transform: rotate(180deg);
+    }
+
+    .console-body {
+      border-top: 1px solid var(--border);
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .console-log {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 9px;
+      padding: 8px 10px;
+      height: 135px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .console-log .log-tx {
+      color: #38bdf8;
+    }
+
+    .console-log .log-err {
+      color: #f87171;
+    }
+
+    .console-log .log-sys {
+      color: #a3e635;
+    }
+
+    .console-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .console-input {
+      flex: 1;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      color: var(--text);
+      padding: 0 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+    }
+
+    .btn-small {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev-2);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-small:hover {
+      border-color: var(--accent);
+    }
+
+    /* Modal ajustes diámetro */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .modal label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .modal input[type="number"] {
+      width: 100%;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      color: var(--text);
+      font-size: 1.1rem;
+      font-weight: 600;
+      padding: 0 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .preset-btn {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .btn-primary {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 60;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.err {
+      border-color: var(--red);
+      color: #fecaca;
+    }
+
+    .toast.ok {
+      border-color: var(--green);
+      color: #bbf7d0;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icon.svg" alt="STM32 Velocímetro">
+        <div>
+          <div class="brand-title">STM32 Velocímetro</div>
+          <div class="brand-sub">B-L475E-IOT01A1 · BLE NUS</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnSettings" class="icon-btn" type="button" title="Configurar diámetro de rueda" aria-label="Configurar diámetro de rueda">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+        <button id="btnConnect" class="btn-connect" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+          </svg>
+          <span id="btnConnectText">Conectar</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="compatBanner" class="compat-banner" role="alert">
+      <strong>Web Bluetooth no disponible en este navegador o dirección.</strong><br>
+      Ábrelo con <strong>Google Chrome</strong> o <strong>Edge</strong> desde <strong>HTTPS</strong> (por ejemplo GitHub Pages) o <strong><code>http://localhost</code></strong>. En iOS requiere un navegador compatible (p. ej. Bluefy).
+    </div>
+
+    <div class="status-bar">
+      <div id="statusChip" class="status-chip">
+        <span class="status-dot"></span>
+        <span id="statusText">Desconectado</span>
+      </div>
+      <div id="wheelBadge" class="wheel-badge" title="Pulsar para cambiar diámetro">
+        Rueda: <strong id="wheelLabel">70.0 cm</strong>
+      </div>
+    </div>
+
+    <section id="speedCard" class="speed-card" aria-label="Velocidad instantánea">
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 280 165" aria-hidden="true">
+          <path class="gauge-track" d="M 32 145 A 108 108 0 0 1 248 145"></path>
+          <path id="gaugeArc" class="gauge-arc" d="M 32 145 A 108 108 0 0 1 248 145"></path>
+        </svg>
+        <div class="speed-readout">
+          <div id="valSpeed" class="speed-value">0.0</div>
+          <div class="speed-unit">km/h</div>
+        </div>
+      </div>
+      <div class="speed-label">Velocidad actual</div>
+    </section>
+
+    <section class="metrics-grid" aria-label="Métricas de entrenamiento">
+      <article id="cardAvg" class="metric-card">
+        <div class="metric-value-row">
+          <span id="valAvg" class="metric-value">0.0</span>
+          <span class="metric-unit">km/h</span>
+        </div>
+        <div class="metric-name">Velocidad media</div>
+      </article>
+      <article id="cardDist" class="metric-card">
+        <div class="metric-value-row">
+          <span id="valDist" class="metric-value">0.00</span>
+          <span class="metric-unit">km</span>
+        </div>
+        <div class="metric-name">Distancia total</div>
+      </article>
+      <article id="cardTemp" class="metric-card">
+        <div class="metric-value-row">
+          <span id="valTemp" class="metric-value">--.-</span>
+          <span class="metric-unit">°C</span>
+        </div>
+        <div class="metric-name">Temperatura</div>
+      </article>
+      <article id="cardTime" class="metric-card">
+        <div class="metric-value-row">
+          <span id="valTime" class="metric-value">00:00:00</span>
+        </div>
+        <div class="metric-name">Tiempo entren.</div>
+      </article>
+    </section>
+
+    <section class="chart-card" aria-label="Histórico de velocidad">
+      <div class="chart-header">
+        <strong>Evolución de velocidad</strong>
+        <span id="chartMaxLabel">Máx: 0.0 km/h · últimas 60 s</span>
+      </div>
+      <canvas id="speedChart"></canvas>
+    </section>
+
+    <button id="btnTraining" class="btn-training" type="button" disabled>
+      <span id="btnTrainingIcon">▶</span>
+      <span id="btnTrainingText">Empezar entrenamiento</span>
+    </button>
+
+    <details class="console-panel">
+      <summary>Consola BLE NUS (tramas y comandos)</summary>
+      <div class="console-body">
+        <div id="consoleLog" class="console-log"></div>
+        <form id="consoleForm" class="console-input-row">
+          <input id="consoleInput" class="console-input" type="text" placeholder="Ej: HELP, STATUS, DIAM 65.0" autocomplete="off">
+          <button class="btn-small" type="submit">Enviar</button>
+        </form>
+      </div>
+    </details>
+
+    <p class="footer-note">Grupo B · Sistemas Digitales y Aplicaciones · Máster Universitario en IoT (UC3M)</p>
+  </main>
+
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <h2 id="settingsTitle">Configuración de rueda</h2>
+      <div>
+        <label for="diameterInput">Diámetro exterior de la rueda (10.0 – 150.0 cm)</label>
+        <input id="diameterInput" type="number" step="0.1" min="10" max="150" value="70.0">
+      </div>
+      <div class="presets">
+        <button class="preset-btn" type="button" data-diam="66.0">26" · 66.0 cm</button>
+        <button class="preset-btn" type="button" data-diam="69.8">27.5" · 69.8 cm</button>
+        <button class="preset-btn" type="button" data-diam="70.0">700c / 28" · 70.0 cm</button>
+        <button class="preset-btn" type="button" data-diam="73.7">29" · 73.7 cm</button>
+        <button class="preset-btn" type="button" data-diam="50.0">Prueba · 50.0 cm</button>
+      </div>
+      <div class="modal-actions">
+        <button id="btnCancelSettings" class="btn-small" type="button">Cancelar</button>
+        <button id="btnSaveSettings" class="btn-primary" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const NUS_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+      const NUS_RX_CHAR_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+      const NUS_TX_CHAR_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+      const STORAGE_DIAM_KEY = "stm32_speedo_diameter_cm";
+      const GAUGE_MAX_KMH = 50.0;
+      const HISTORY_MAX = 60;
+
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder("utf-8");
+
+      const state = {
+        device: null,
+        server: null,
+        rxChar: null,
+        txChar: null,
+        connected: false,
+        mode: "DISC", // DISC | IDLE | RUN
+        diameterCm: loadDiameter(),
+        speed: 0,
+        avg: 0,
+        dist: 0,
+        temp: null,
+        time: "00:00:00",
+        history: [],
+        maxSpeed: 0,
+        rxAccum: "",
+        txChain: Promise.resolve()
+      };
+
+      const el = {
+        compatBanner: document.getElementById("compatBanner"),
+        btnConnect: document.getElementById("btnConnect"),
+        btnConnectText: document.getElementById("btnConnectText"),
+        btnSettings: document.getElementById("btnSettings"),
+        wheelBadge: document.getElementById("wheelBadge"),
+        wheelLabel: document.getElementById("wheelLabel"),
+        statusChip: document.getElementById("statusChip"),
+        statusText: document.getElementById("statusText"),
+        speedCard: document.getElementById("speedCard"),
+        gaugeArc: document.getElementById("gaugeArc"),
+        valSpeed: document.getElementById("valSpeed"),
+        cardAvg: document.getElementById("cardAvg"),
+        valAvg: document.getElementById("valAvg"),
+        cardDist: document.getElementById("cardDist"),
+        valDist: document.getElementById("valDist"),
+        cardTemp: document.getElementById("cardTemp"),
+        valTemp: document.getElementById("valTemp"),
+        cardTime: document.getElementById("cardTime"),
+        valTime: document.getElementById("valTime"),
+        chartMaxLabel: document.getElementById("chartMaxLabel"),
+        speedChart: document.getElementById("speedChart"),
+        btnTraining: document.getElementById("btnTraining"),
+        btnTrainingIcon: document.getElementById("btnTrainingIcon"),
+        btnTrainingText: document.getElementById("btnTrainingText"),
+        consoleLog: document.getElementById("consoleLog"),
+        consoleForm: document.getElementById("consoleForm"),
+        consoleInput: document.getElementById("consoleInput"),
+        settingsModal: document.getElementById("settingsModal"),
+        diameterInput: document.getElementById("diameterInput"),
+        btnCancelSettings: document.getElementById("btnCancelSettings"),
+        btnSaveSettings: document.getElementById("btnSaveSettings"),
+        toast: document.getElementById("toast")
+      };
+
+      const arcLength = el.gaugeArc.getTotalLength();
+      el.gaugeArc.style.strokeDasharray = `${arcLength}`;
+      el.gaugeArc.style.strokeDashoffset = `${arcLength}`;
+
+      let toastTimer = null;
+
+      function loadDiameter() {
+        const raw = localStorage.getItem(STORAGE_DIAM_KEY);
+        const val = Number.parseFloat(raw);
+        if (Number.isFinite(val) && val >= 10 && val <= 150) {
+          return val;
+        }
+        return 70.0;
+      }
+
+      function saveDiameter(val) {
+        state.diameterCm = val;
+        localStorage.setItem(STORAGE_DIAM_KEY, val.toFixed(1));
+        el.wheelLabel.textContent = `${val.toFixed(1)} cm`;
+      }
+
+      function showToast(message, kind = "") {
+        el.toast.textContent = message;
+        el.toast.className = `toast show ${kind}`.trim();
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+        }
+        toastTimer = setTimeout(() => {
+          el.toast.className = "toast";
+        }, 2600);
+      }
+
+      function appendLog(text, cls = "") {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        const line = document.createElement("div");
+        if (cls) line.className = cls;
+        line.textContent = `[${ts}] ${text}`;
+        el.consoleLog.appendChild(line);
+        while (el.consoleLog.childElementCount > 120) {
+          el.consoleLog.removeChild(el.consoleLog.firstChild);
+        }
+        el.consoleLog.scrollTop = el.consoleLog.scrollHeight;
+      }
+
+      function updateUI() {
+        const isConn = state.connected;
+        const isRun = isConn && state.mode === "RUN";
+
+        el.wheelLabel.textContent = `${state.diameterCm.toFixed(1)} cm`;
+        el.btnConnect.classList.toggle("connected", isConn);
+        el.btnConnectText.textContent = isConn ? "Desconectar" : "Conectar";
+
+        if (!isConn) {
+          el.statusChip.className = "status-chip";
+          el.statusText.textContent = "Desconectado";
+        } else if (isRun) {
+          el.statusChip.className = "status-chip run";
+          el.statusText.textContent = `En entrenamiento · ${state.device?.name || "STM32"}`;
+        } else {
+          el.statusChip.className = "status-chip idle";
+          el.statusText.textContent = `Conectado · ${state.device?.name || "STM32"}`;
+        }
+
+        el.speedCard.classList.toggle("active", isRun);
+        el.cardAvg.classList.toggle("active", isRun);
+        el.cardDist.classList.toggle("active", isRun);
+        el.cardTime.classList.toggle("active", isRun);
+        el.cardTemp.classList.toggle("active", isConn && state.temp !== null);
+
+        el.valSpeed.textContent = state.speed.toFixed(1);
+        el.valAvg.textContent = state.avg.toFixed(1);
+        el.valDist.textContent = state.dist.toFixed(2);
+        el.valTemp.textContent = state.temp !== null ? state.temp.toFixed(1) : "--.-";
+        el.valTime.textContent = state.time;
+
+        const ratio = Math.max(0, Math.min(1, isRun ? state.speed / GAUGE_MAX_KMH : 0));
+        el.gaugeArc.style.strokeDashoffset = `${arcLength * (1 - ratio)}`;
+
+        if (!isConn) {
+          el.btnTraining.disabled = true;
+          el.btnTraining.className = "btn-training";
+          el.btnTrainingIcon.textContent = "▶";
+          el.btnTrainingText.textContent = "Empezar entrenamiento";
+        } else if (isRun) {
+          el.btnTraining.disabled = false;
+          el.btnTraining.className = "btn-training stop";
+          el.btnTrainingIcon.textContent = "■";
+          el.btnTrainingText.textContent = "Detener entrenamiento";
+        } else {
+          el.btnTraining.disabled = false;
+          el.btnTraining.className = "btn-training start";
+          el.btnTrainingIcon.textContent = "▶";
+          el.btnTrainingText.textContent = "Empezar entrenamiento";
+        }
+
+        drawChart();
+      }
+
+      function drawChart() {
+        const canvas = el.speedChart;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(200, Math.round(rect.width));
+        const h = Math.max(60, Math.round(rect.height));
+
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        el.chartMaxLabel.textContent = `Máx: ${state.maxSpeed.toFixed(1)} km/h · últimas ${HISTORY_MAX} s`;
+
+        const padTop = 6;
+        const padBot = 6;
+        const plotH = h - padTop - padBot;
+
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 2; i++) {
+          const y = padTop + (plotH * i) / 2;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        if (state.history.length < 2) {
+          return;
+        }
+
+        const maxScale = Math.max(10, Math.ceil(Math.max(...state.history) / 5) * 5);
+        const stepX = w / (HISTORY_MAX - 1);
+        const offsetX = (HISTORY_MAX - state.history.length) * stepX;
+
+        ctx.beginPath();
+        state.history.forEach((v, idx) => {
+          const x = offsetX + idx * stepX;
+          const y = padTop + plotH - (Math.min(v, maxScale) / maxScale) * plotH;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        const lastX = offsetX + (state.history.length - 1) * stepX;
+        const grad = ctx.createLinearGradient(0, padTop, 0, h);
+        grad.addColorStop(0, "rgba(56, 189, 248, 0.28)");
+        grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.lineTo(lastX, h - padBot);
+        ctx.lineTo(offsetX, h - padBot);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      function parseLine(rawLine) {
+        const line = rawLine.trim();
+        if (!line) return;
+
+        appendLog(`RX ${line}`);
+
+        if (line.startsWith("OK ")) {
+          showToast(line, "ok");
+          if (line.startsWith("OK START")) {
+            state.mode = "RUN";
+            state.history = [];
+            state.maxSpeed = 0;
+            updateUI();
+          } else if (line.startsWith("OK STOP")) {
+            state.mode = "IDLE";
+            state.speed = 0;
+            updateUI();
+          }
+          return;
+        }
+
+        if (line.startsWith("ERR ")) {
+          showToast(line, "err");
+          appendLog(line, "log-err");
+          return;
+        }
+
+        if (line.includes("STATE=")) {
+          const pairs = line.split(";");
+          const map = {};
+          for (const part of pairs) {
+            const eq = part.indexOf("=");
+            if (eq > 0) {
+              map[part.slice(0, eq).trim().toUpperCase()] = part.slice(eq + 1).trim();
+            }
+          }
+
+          if (map.DIAM !== undefined) {
+            const d = Number.parseFloat(map.DIAM);
+            if (Number.isFinite(d) && d >= 10 && d <= 150) {
+              saveDiameter(d);
+            }
+          }
+
+          if (map.STATE) {
+            state.mode = map.STATE;
+          }
+
+          if (map.TEMP !== undefined) {
+            const t = Number.parseFloat(map.TEMP);
+            state.temp = Number.isFinite(t) ? t : null;
+          }
+
+          if (map.STATE === "RUN") {
+            const v = Number.parseFloat(map.V);
+            const avg = Number.parseFloat(map.AVG);
+            const dist = Number.parseFloat(map.DIST);
+            if (Number.isFinite(v)) {
+              state.speed = v;
+              state.history.push(v);
+              if (state.history.length > HISTORY_MAX) {
+                state.history.shift();
+              }
+              if (v > state.maxSpeed) {
+                state.maxSpeed = v;
+              }
+            }
+            if (Number.isFinite(avg)) state.avg = avg;
+            if (Number.isFinite(dist)) state.dist = dist;
+            if (map.TIME) state.time = map.TIME;
+          } else if (map.STATE === "IDLE") {
+            state.speed = 0;
+          }
+
+          updateUI();
+        }
+      }
+
+      function onTxNotification(event) {
+        const chunk = decoder.decode(event.target.value, { stream: true });
+        state.rxAccum += chunk;
+
+        let nlIdx;
+        while ((nlIdx = state.rxAccum.indexOf("\n")) !== -1) {
+          const line = state.rxAccum.slice(0, nlIdx);
+          state.rxAccum = state.rxAccum.slice(nlIdx + 1);
+          parseLine(line);
+        }
+
+        if (state.rxAccum.length > 256) {
+          parseLine(state.rxAccum);
+          state.rxAccum = "";
+        }
+      }
+
+      function sendCommand(cmd) {
+        const clean = cmd.trim();
+        if (!clean) return Promise.resolve();
+        if (!state.connected || !state.rxChar) {
+          showToast("No conectado al dispositivo BLE", "err");
+          return Promise.resolve();
+        }
+
+        const payload = encoder.encode(`${clean}\n`);
+        appendLog(`TX ${clean}`, "log-tx");
+
+        state.txChain = state.txChain
+          .then(async () => {
+            if (!state.rxChar) return;
+            if (state.rxChar.properties.writeWithoutResponse &&
+                typeof state.rxChar.writeValueWithoutResponse === "function") {
+              await state.rxChar.writeValueWithoutResponse(payload);
+            } else if (typeof state.rxChar.writeValueWithResponse === "function") {
+              await state.rxChar.writeValueWithResponse(payload);
+            } else {
+              await state.rxChar.writeValue(payload);
+            }
+          })
+          .catch((err) => {
+            appendLog(`TX ERROR: ${err.message}`, "log-err");
+            showToast(`Error al enviar: ${err.message}`, "err");
+          });
+
+        return state.txChain;
+      }
+
+      function onDisconnected() {
+        appendLog("Dispositivo BLE desconectado", "log-sys");
+        state.connected = false;
+        state.mode = "DISC";
+        state.server = null;
+        state.rxChar = null;
+        state.txChar = null;
+        state.speed = 0;
+        state.rxAccum = "";
+        showToast("Desconectado de STM32-Velocimetro");
+        updateUI();
+      }
+
+      async function connectBLE() {
+        if (!navigator.bluetooth) {
+          el.compatBanner.classList.add("visible");
+          showToast("Web Bluetooth no está soportado aquí", "err");
+          return;
+        }
+
+        try {
+          appendLog("Buscando STM32-Velocimetro...", "log-sys");
+          const device = await navigator.bluetooth.requestDevice({
+            filters: [
+              { services: [NUS_SERVICE_UUID] },
+              { namePrefix: "STM32" }
+            ],
+            optionalServices: [NUS_SERVICE_UUID]
+          });
+
+          device.removeEventListener("gattserverdisconnected", onDisconnected);
+          device.addEventListener("gattserverdisconnected", onDisconnected);
+
+          state.device = device;
+          appendLog(`Conectando a ${device.name || device.id}...`, "log-sys");
+
+          const server = await device.gatt.connect();
+          const service = await server.getPrimaryService(NUS_SERVICE_UUID);
+          const rxChar = await service.getCharacteristic(NUS_RX_CHAR_UUID);
+          const txChar = await service.getCharacteristic(NUS_TX_CHAR_UUID);
+
+          txChar.addEventListener("characteristicvaluechanged", onTxNotification);
+          await txChar.startNotifications();
+
+          state.server = server;
+          state.rxChar = rxChar;
+          state.txChar = txChar;
+          state.connected = true;
+          state.mode = "IDLE";
+          state.rxAccum = "";
+
+          appendLog("Conectado y suscrito a notificaciones NUS TX", "log-sys");
+          showToast(`Conectado a ${device.name || "STM32-Velocimetro"}`, "ok");
+          updateUI();
+
+          setTimeout(() => {
+            if (state.connected) {
+              sendCommand("STATUS");
+            }
+          }, 150);
+        } catch (err) {
+          if (err && err.name === "NotFoundError") {
+            appendLog("Selección cancelada por el usuario", "log-sys");
+            return;
+          }
+          appendLog(`ERROR BLE: ${err.message}`, "log-err");
+          showToast(`Error BLE: ${err.message}`, "err");
+        }
+      }
+
+      function disconnectBLE() {
+        if (state.device && state.device.gatt && state.device.gatt.connected) {
+          state.device.gatt.disconnect();
+        } else {
+          onDisconnected();
+        }
+      }
+
+      function openSettings() {
+        el.diameterInput.value = state.diameterCm.toFixed(1);
+        el.settingsModal.classList.add("open");
+        el.diameterInput.focus();
+      }
+
+      function closeSettings() {
+        el.settingsModal.classList.remove("open");
+      }
+
+      // Eventos UI
+      el.btnConnect.addEventListener("click", () => {
+        if (state.connected) disconnectBLE();
+        else connectBLE();
+      });
+
+      el.btnTraining.addEventListener("click", () => {
+        if (!state.connected) return;
+        if (state.mode === "RUN") {
+          sendCommand("STOP");
+        } else {
+          sendCommand(`START ${state.diameterCm.toFixed(1)}`);
+        }
+      });
+
+      el.btnSettings.addEventListener("click", openSettings);
+      el.wheelBadge.addEventListener("click", openSettings);
+      el.btnCancelSettings.addEventListener("click", closeSettings);
+      el.settingsModal.addEventListener("click", (e) => {
+        if (e.target === el.settingsModal) closeSettings();
+      });
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          el.diameterInput.value = btn.dataset.diam;
+        });
+      });
+
+      el.btnSaveSettings.addEventListener("click", () => {
+        const val = Number.parseFloat(el.diameterInput.value);
+        if (!Number.isFinite(val) || val < 10 || val > 150) {
+          showToast("El diámetro debe estar entre 10.0 y 150.0 cm", "err");
+          return;
+        }
+        saveDiameter(val);
+        closeSettings();
+        showToast(`Diámetro guardado: ${val.toFixed(1)} cm`, "ok");
+        if (state.connected) {
+          sendCommand(`DIAM ${val.toFixed(1)}`);
+        }
+      });
+
+      el.consoleForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const cmd = el.consoleInput.value;
+        if (!cmd.trim()) return;
+        sendCommand(cmd);
+        el.consoleInput.value = "";
+      });
+
+      window.addEventListener("resize", drawChart);
+
+      if (!navigator.bluetooth) {
+        el.compatBanner.classList.add("visible");
+      }
+
+      saveDiameter(state.diameterCm);
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
