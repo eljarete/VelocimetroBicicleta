@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Genera el fichero ZIP final de entrega para Aula Global (Grupo B).
 .DESCRIPTION
