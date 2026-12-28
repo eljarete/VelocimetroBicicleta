@@ -9,6 +9,8 @@ typedef struct
 {
     bool reset_wheel_sensor;
     bool send_immediate_status;
+    bool set_sim_rps;
+    float sim_rps;
 } cmd_action_t;
 
 void cmd_parser_process(const char *line,

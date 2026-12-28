@@ -69,6 +69,7 @@
 #define SPEED_MA_WINDOW_SIZE        3U      /* Ventana de media móvil para V instantánea */
 #define TELEMETRY_PERIOD_MS         1000U   /* Periodo de envío por BLE / UART */
 #define CMD_LINE_MAX_LEN            64U     /* Tamaño máximo de línea de comando */
+#define SIM_MAX_RPS                 15.0f   /* Frecuencia máxima para calibración SIM */
 
 /* ========================================================================== */
 /*  Perfil BLE GATT — Nordic UART Service (NUS)                               */

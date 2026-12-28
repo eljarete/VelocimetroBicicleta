@@ -93,6 +93,8 @@ void cmd_parser_process(const char *line,
     {
         action->reset_wheel_sensor    = false;
         action->send_immediate_status = false;
+        action->set_sim_rps           = false;
+        action->sim_rps               = 0.0f;
     }
 
     if ((reply == NULL) || (reply_size == 0U))
@@ -171,8 +173,39 @@ void cmd_parser_process(const char *line,
         speedometer_get_metrics(&m);
         speedometer_stop();
 
+        if (action != NULL)
+        {
+            action->set_sim_rps = true;
+            action->sim_rps     = 0.0f;
+        }
+
         snprintf(reply, reply_size, "OK STOP AVG=%.1f DIST=%.2f REVS=%lu\r\n",
                  m.avg_speed_kmh, m.distance_km, m.total_revs);
+    }
+    else if (str_istarts_with_word(cmd, "SIM", &arg))
+    {
+        float rps = 0.0f;
+        if (!parse_float_arg(arg, &rps) || (rps < 0.0f) || (rps > SIM_MAX_RPS))
+        {
+            snprintf(reply, reply_size, "ERR SIM RANGE [0.0..%.1f]\r\n", SIM_MAX_RPS);
+            return;
+        }
+
+        if (action != NULL)
+        {
+            action->set_sim_rps = true;
+            action->sim_rps     = rps;
+        }
+
+        if (rps == 0.0f)
+        {
+            snprintf(reply, reply_size, "OK SIM OFF\r\n");
+        }
+        else
+        {
+            uint32_t period_ms = (uint32_t)((1000.0f / rps) + 0.5f);
+            snprintf(reply, reply_size, "OK SIM %.2f rps (dt=%lu ms)\r\n", rps, period_ms);
+        }
     }
     else if (str_istarts_with_word(cmd, "DIAM", &arg))
     {
@@ -204,7 +237,7 @@ void cmd_parser_process(const char *line,
     else if (str_ieq(cmd, "HELP"))
     {
         snprintf(reply, reply_size,
-                 "CMDS: START [diam_cm] | STOP | DIAM <cm> | STATUS | HELP\r\n");
+                 "CMDS: START [cm] | STOP | DIAM <cm> | SIM <rps> | STATUS | HELP\r\n");
     }
     else
     {
