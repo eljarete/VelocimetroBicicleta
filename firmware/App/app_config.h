@@ -46,7 +46,10 @@
 #define BTN_DEBOUNCE_MS             120U    /* Filtro anti-rebote para botón USER */
 #define PULSE_LED_DURATION_MS       60U     /* Destello de LED1 al detectar pulso */
 #define SPEED_STOP_TIMEOUT_MS       3500U   /* Sin pulsos > 3.5 s => 0.0 km/h */
+#define SPEED_MAX_VALID_KMH         200.0f  /* Velocidad máxima válida (anti-glitch) */
+#define SPEED_MA_WINDOW_SIZE        3U      /* Ventana de media móvil para V instantánea */
 #define TELEMETRY_PERIOD_MS         1000U   /* Periodo de envío por BLE / UART */
+#define CMD_LINE_MAX_LEN            64U     /* Tamaño máximo de línea de comando */
 
 /* ========================================================================== */
 /*  Perfil BLE GATT — Nordic UART Service (NUS)                               */
