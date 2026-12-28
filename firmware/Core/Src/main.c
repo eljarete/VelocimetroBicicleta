@@ -1,4 +1,5 @@
 #include "main.h"
+#include "ble_service.h"
 #include "cmd_parser.h"
 #include "env_sensor.h"
 #include "speedometer.h"
@@ -18,6 +19,11 @@ static void MX_GPIO_Init(void);
 static void MX_USART1_UART_Init(void);
 static const char *pulse_source_name(wheel_pulse_source_t src);
 static bool take_uart_cmd_line(char *out, size_t out_size);
+static void handle_command(const char *cmd_line,
+                           bool from_ble,
+                           uint32_t now,
+                           float temp_c,
+                           bool temp_valid);
 
 /* Redirección de printf() al Virtual COM Port del ST-LINK (USART1) */
 int __io_putchar(int ch)
@@ -99,6 +105,37 @@ static bool take_uart_cmd_line(char *out, size_t out_size)
     return got;
 }
 
+static void handle_command(const char *cmd_line,
+                           bool from_ble,
+                           uint32_t now,
+                           float temp_c,
+                           bool temp_valid)
+{
+    char reply[128];
+    cmd_action_t action;
+
+    if (from_ble)
+    {
+        printf("[BLE RX] %s\r\n", cmd_line);
+    }
+
+    cmd_parser_process(cmd_line, now, temp_c, temp_valid, reply, sizeof(reply), &action);
+
+    if (action.reset_wheel_sensor)
+    {
+        wheel_sensor_reset();
+    }
+
+    if (reply[0] != '\0')
+    {
+        printf("%s", reply);
+        if (from_ble && ble_service_is_notify_enabled())
+        {
+            ble_service_send(reply, strlen(reply));
+        }
+    }
+}
+
 int main(void)
 {
     HAL_Init();
@@ -110,8 +147,12 @@ int main(void)
     bool env_ok = env_sensor_init();
     wheel_sensor_init();
     speedometer_init();
-    /* En Fase 2 el enlace activo es UART; en Fase 3 lo gestionará BLE */
+    /* Mantener enlace local activo para pruebas simultáneas por Serial Monitor */
     speedometer_set_connected(true);
+
+    bool ble_ok = ble_service_init();
+    ble_info_t ble_info;
+    ble_service_get_info(&ble_info);
 
     env_reading_t last_env = {0};
     bool last_temp_valid = false;
@@ -122,7 +163,8 @@ int main(void)
 
     printf("\r\n==============================================\r\n");
     printf("  Velocimetro Bicicleta — STM32 B-L475E-IOT01A1\r\n");
-    printf("  Fase 2: Motor velocimetro | SYSCLK = %lu MHz\r\n", HAL_RCC_GetSysClockFreq() / 1000000UL);
+    printf("  Fase 3: BLE NUS (SPBTLE-RF) | SYSCLK = %lu MHz\r\n",
+           HAL_RCC_GetSysClockFreq() / 1000000UL);
     if (env_ok)
     {
         printf("  HTS221 (I2C2): OK | WHO_AM_I=0x%02X\r\n", env_sensor_get_id());
@@ -131,9 +173,21 @@ int main(void)
     {
         printf("  HTS221 (I2C2): ERROR\r\n");
     }
+    if (ble_ok)
+    {
+        printf("  SPBTLE-RF: OK | FW=0x%04X | MAC=%02X:%02X:%02X:%02X:%02X:%02X\r\n",
+               ble_info.fw_build,
+               ble_info.bdaddr[5], ble_info.bdaddr[4], ble_info.bdaddr[3],
+               ble_info.bdaddr[2], ble_info.bdaddr[1], ble_info.bdaddr[0]);
+        printf("  BLE Name : %s (Nordic UART Service)\r\n", BLE_DEVICE_NAME);
+    }
+    else
+    {
+        printf("  SPBTLE-RF: ERROR (verifica SPI3/PA8/PD13/PE6)\r\n");
+    }
     printf("  KY-003 (Hall) -> D2 (PD14, EXTI14)\r\n");
     printf("  Simulador     -> Boton USER (PC13, EXTI13)\r\n");
-    printf("  Comandos UART -> START [cm] | STOP | DIAM <cm> | STATUS | HELP\r\n");
+    printf("  Comandos      -> START [cm] | STOP | DIAM <cm> | STATUS | HELP\r\n");
     printf("==============================================\r\n");
 
     uint32_t last_report = HAL_GetTick();
@@ -143,26 +197,34 @@ int main(void)
     while (1)
     {
         uint32_t now = HAL_GetTick();
-        char cmd_line[CMD_LINE_MAX_LEN];
 
+        ble_service_poll();
+
+        bool ble_now_connected = false;
+        if (ble_service_take_conn_change(&ble_now_connected))
+        {
+            ble_service_get_info(&ble_info);
+            if (ble_now_connected)
+            {
+                printf("[BLE] Cliente conectado (handle=0x%04X)\r\n", ble_info.conn_handle);
+                speedometer_set_connected(true);
+            }
+            else
+            {
+                printf("[BLE] Cliente desconectado -> deteniendo entrenamiento y reanudando advertising\r\n");
+                speedometer_stop();
+            }
+        }
+
+        char cmd_line[CMD_LINE_MAX_LEN];
         if (take_uart_cmd_line(cmd_line, sizeof(cmd_line)))
         {
-            char reply[128];
-            cmd_action_t action;
+            handle_command(cmd_line, false, now, last_env.temperature_c, last_temp_valid);
+        }
 
-            cmd_parser_process(cmd_line, now,
-                               last_env.temperature_c, last_temp_valid,
-                               reply, sizeof(reply), &action);
-
-            if (action.reset_wheel_sensor)
-            {
-                wheel_sensor_reset();
-            }
-
-            if (reply[0] != '\0')
-            {
-                printf("%s", reply);
-            }
+        if (ble_service_take_rx_cmd(cmd_line, sizeof(cmd_line)))
+        {
+            handle_command(cmd_line, true, now, last_env.temperature_c, last_temp_valid);
         }
 
         wheel_pulse_event_t evt;
@@ -217,9 +279,16 @@ int main(void)
             speedometer_update(now);
 
             char telem[96];
-            speedometer_format_telemetry(telem, sizeof(telem),
-                                         last_env.temperature_c, last_temp_valid);
-            printf("%s", telem);
+            int n = speedometer_format_telemetry(telem, sizeof(telem),
+                                                 last_env.temperature_c, last_temp_valid);
+            if (n > 0)
+            {
+                printf("%s", telem);
+                if (ble_service_is_notify_enabled())
+                {
+                    ble_service_send(telem, (size_t)n);
+                }
+            }
         }
     }
 }

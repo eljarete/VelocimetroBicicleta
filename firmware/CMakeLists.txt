@@ -41,9 +41,10 @@ set(MCU_FLAGS
     -mfloat-abi=hard
 )
 
-set(HAL_DIR   "${STM32CUBE_L4_DIR}/Drivers/STM32L4xx_HAL_Driver")
-set(CMSIS_DIR "${STM32CUBE_L4_DIR}/Drivers/CMSIS")
-set(BSP_DIR   "${STM32CUBE_L4_DIR}/Drivers/BSP")
+set(HAL_DIR      "${STM32CUBE_L4_DIR}/Drivers/STM32L4xx_HAL_Driver")
+set(CMSIS_DIR    "${STM32CUBE_L4_DIR}/Drivers/CMSIS")
+set(BSP_DIR      "${STM32CUBE_L4_DIR}/Drivers/BSP")
+set(BLE_CORE_DIR "${STM32CUBE_L4_DIR}/Projects/B-L475E-IOT01A/Applications/BLE/Common/ble_core")
 
 # ============================================================================
 # Fuentes del proyecto
@@ -59,6 +60,17 @@ set_source_files_properties(${BSP_SOURCES} PROPERTIES
     COMPILE_OPTIONS "-Wno-unused-parameter"
 )
 
+set(BLE_CORE_SOURCES
+    ${BLE_CORE_DIR}/bluenrg_hal_aci.c
+    ${BLE_CORE_DIR}/bluenrg_gap_aci.c
+    ${BLE_CORE_DIR}/bluenrg_gatt_aci.c
+    ${BLE_CORE_DIR}/osal.c
+)
+
+set_source_files_properties(${BLE_CORE_SOURCES} PROPERTIES
+    COMPILE_OPTIONS "-Wno-unused-parameter;-Wno-sign-compare;-Wno-missing-field-initializers"
+)
+
 set(PROJECT_SOURCES
     Core/Startup/startup_stm32l475vgtx.s
     Core/Src/main.c
@@ -68,13 +80,15 @@ set(PROJECT_SOURCES
     Core/Src/syscalls.c
     Core/Src/sysmem.c
 
-    # Módulos propios de la aplicación (Fases 1 y 2)
+    # Módulos propios de la aplicación (Fases 1, 2 y 3)
     App/env_sensor.c
     App/wheel_sensor.c
     App/speedometer.c
     App/cmd_parser.c
+    App/ble_transport.c
+    App/ble_service.c
 
-    # HAL mínimo para Fase 1 (GPIO, UART, I2C2, EXTI)
+    # HAL mínimo para Fase 3 (GPIO, UART, I2C2, SPI3, EXTI)
     ${HAL_DIR}/Src/stm32l4xx_hal.c
     ${HAL_DIR}/Src/stm32l4xx_hal_cortex.c
     ${HAL_DIR}/Src/stm32l4xx_hal_rcc.c
@@ -91,10 +105,15 @@ set(PROJECT_SOURCES
     ${HAL_DIR}/Src/stm32l4xx_hal_uart_ex.c
     ${HAL_DIR}/Src/stm32l4xx_hal_i2c.c
     ${HAL_DIR}/Src/stm32l4xx_hal_i2c_ex.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_spi.c
+    ${HAL_DIR}/Src/stm32l4xx_hal_spi_ex.c
     ${HAL_DIR}/Src/stm32l4xx_hal_exti.c
 
     # BSP oficial B-L475E-IOT01A y driver HTS221
     ${BSP_SOURCES}
+
+    # Stack oficial BlueNRG-MS ACI/HCI
+    ${BLE_CORE_SOURCES}
 )
 
 add_executable(${PROJECT_NAME} ${PROJECT_SOURCES})
@@ -111,11 +130,13 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${BSP_DIR}/B-L475E-IOT01
     ${BSP_DIR}/Components/Common
     ${BSP_DIR}/Components/hts221
+    ${BLE_CORE_DIR}
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     USE_HAL_DRIVER
     STM32L475xx
+    BLUENRG_MS=1
 )
 
 target_compile_options(${PROJECT_NAME} PRIVATE
