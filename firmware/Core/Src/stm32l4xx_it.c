@@ -153,6 +153,11 @@ void EXTI15_10_IRQHandler(void)
   HAL_GPIO_EXTI_IRQHandler(HALL_SENSOR_PIN);
 }
 
+void USART1_IRQHandler(void)
+{
+  app_uart_rx_irq_handler();
+}
+
 /**
   * @brief  This function handles PPP interrupt request.
   * @param  None

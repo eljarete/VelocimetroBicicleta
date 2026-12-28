@@ -68,9 +68,11 @@ set(PROJECT_SOURCES
     Core/Src/syscalls.c
     Core/Src/sysmem.c
 
-    # Módulos propios de la aplicación (Fase 1)
+    # Módulos propios de la aplicación (Fases 1 y 2)
     App/env_sensor.c
     App/wheel_sensor.c
+    App/speedometer.c
+    App/cmd_parser.c
 
     # HAL mínimo para Fase 1 (GPIO, UART, I2C2, EXTI)
     ${HAL_DIR}/Src/stm32l4xx_hal.c
