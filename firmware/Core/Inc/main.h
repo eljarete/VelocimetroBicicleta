@@ -11,6 +11,7 @@ extern "C" {
 extern UART_HandleTypeDef huart1;
 
 void Error_Handler(void);
+void app_uart_rx_irq_handler(void);
 
 #ifdef __cplusplus
 }
