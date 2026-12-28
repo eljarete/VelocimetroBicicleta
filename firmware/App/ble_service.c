@@ -212,9 +212,12 @@ bool ble_service_init(void)
 
     aci_gatt_update_char_value(gap_svc_handle, dev_name_handle, 0U, (uint8_t)name_len, BLE_DEVICE_NAME);
 
-    /* Sin MITM, sin OOB, sin bonding (acceso abierto para pruebas móviles/web) */
+    /* IO Capability: NoInputNoOutput (Just Works, sin PIN) */
+    aci_gap_set_io_capability(0x03U);
+
+    /* Sin MITM, sin OOB, sin PIN fijo (0x01 = DONOT_USE_FIXED_PIN), sin bonding */
     uint8_t oob_data[16] = {0};
-    aci_gap_set_auth_requirement(0x00U, 0x00U, oob_data, 7U, 16U, 0x00U, 123456U, 0x00U);
+    aci_gap_set_auth_requirement(0x00U, 0x00U, oob_data, 7U, 16U, 0x01U, 0U, 0x00U);
 
     /* Potencia de transmisión estable (high power=1, pa_level=4 => ~0 dBm) */
     aci_hal_set_tx_power_level(1U, 4U);
