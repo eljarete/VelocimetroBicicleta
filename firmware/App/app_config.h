@@ -35,6 +35,25 @@
 #define HALL_SENSOR_GPIO_PORT   GPIOD
 #define HALL_SENSOR_PIN         GPIO_PIN_14
 
+/* Módulo BLE integrado SPBTLE-RF (BlueNRG-MS en SPI3) */
+#define BLE_SPI_INSTANCE        SPI3
+#define BLE_SPI_SCK_PORT        GPIOC
+#define BLE_SPI_SCK_PIN         GPIO_PIN_10
+#define BLE_SPI_MISO_PORT       GPIOC
+#define BLE_SPI_MISO_PIN        GPIO_PIN_11
+#define BLE_SPI_MOSI_PORT       GPIOC
+#define BLE_SPI_MOSI_PIN        GPIO_PIN_12
+#define BLE_SPI_AF              GPIO_AF6_SPI3
+
+#define BLE_CS_GPIO_PORT        GPIOD
+#define BLE_CS_PIN              GPIO_PIN_13
+#define BLE_RESET_GPIO_PORT     GPIOA
+#define BLE_RESET_PIN           GPIO_PIN_8
+#define BLE_IRQ_GPIO_PORT       GPIOE
+#define BLE_IRQ_PIN             GPIO_PIN_6
+
+#define BLE_NUS_MAX_CHUNK_LEN   20U     /* Payload máximo BLE 4.1 (ATT MTU=23 - 3) */
+
 /* ========================================================================== */
 /*  Parámetros del Velocímetro                                                */
 /* ========================================================================== */
