@@ -147,6 +147,12 @@ void SysTick_Handler(void)
 /*  file (startup_stm32l4xxxx.s).                                             */
 /******************************************************************************/
 
+void EXTI15_10_IRQHandler(void)
+{
+  HAL_GPIO_EXTI_IRQHandler(USER_BTN_PIN);
+  HAL_GPIO_EXTI_IRQHandler(HALL_SENSOR_PIN);
+}
+
 /**
   * @brief  This function handles PPP interrupt request.
   * @param  None

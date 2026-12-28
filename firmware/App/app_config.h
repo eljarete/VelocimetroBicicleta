@@ -11,8 +11,12 @@
 #define LED1_GPIO_PORT          GPIOA
 #define LED1_PIN                GPIO_PIN_5
 
+#ifndef LED2_GPIO_PORT
 #define LED2_GPIO_PORT          GPIOB
+#endif
+#ifndef LED2_PIN
 #define LED2_PIN                GPIO_PIN_14
+#endif
 
 /* Botón azul USER integrado (activo a nivel bajo, pull-up externo en placa) */
 #define USER_BTN_GPIO_PORT      GPIOC
@@ -39,6 +43,8 @@
 #define MIN_WHEEL_DIAMETER_CM       10.0f
 
 #define HALL_DEBOUNCE_MS            30U     /* Filtro anti-rebote para KY-003 */
+#define BTN_DEBOUNCE_MS             120U    /* Filtro anti-rebote para botón USER */
+#define PULSE_LED_DURATION_MS       60U     /* Destello de LED1 al detectar pulso */
 #define SPEED_STOP_TIMEOUT_MS       3500U   /* Sin pulsos > 3.5 s => 0.0 km/h */
 #define TELEMETRY_PERIOD_MS         1000U   /* Periodo de envío por BLE / UART */
 
